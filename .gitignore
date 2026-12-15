@@ -1,0 +1,17 @@
+# Generated monitoring data
+reports/
+logs/
+
+# Environment-specific inventory
+inventory/hosts.ini
+
+# Ansible temporary files
+*.retry
+
+# Secrets and credentials
+.vault_pass
+.vault_password
+*.pem
+*.key
+id_rsa*
+id_ed25519*

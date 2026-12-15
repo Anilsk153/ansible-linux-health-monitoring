@@ -1,0 +1,92 @@
+---
+- name: Collect Linux Server Health Information
+  hosts: linux_servers
+  gather_facts: true
+
+  tasks:
+    - name: Collect service information
+      ansible.builtin.service_facts:
+
+    - name: Determine SSH service state
+      ansible.builtin.set_fact:
+        ssh_service_state: >-
+          {{ ansible_facts['services']['sshd.service']['state']
+             if 'sshd.service' in ansible_facts['services']
+             else ansible_facts['services']['ssh.service']['state']
+             if 'ssh.service' in ansible_facts['services']
+             else 'not found' }}
+
+    - name: Calculate memory utilization
+      ansible.builtin.set_fact:
+        memory_usage_percent: >-
+          {{ ((ansible_facts['memory_mb']['nocache']['used'] /
+          ansible_facts['memtotal_mb']) * 100) | round(2) }}
+
+    - name: Calculate root disk utilization
+      ansible.builtin.set_fact:
+        root_disk_usage_percent: >-
+          {{ (((item['size_total'] - item['size_available']) /
+          item['size_total']) * 100) | round(2) }}
+      loop: "{{ ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | list }}"
+
+    - name: Determine server health
+      ansible.builtin.set_fact:
+        health_status: >-
+          {{ 'CRITICAL'
+             if (root_disk_usage_percent | float >= 90
+             or memory_usage_percent | float >= 90
+             or ssh_service_state != 'running')
+             else 'WARNING'
+             if (root_disk_usage_percent | float >= 75
+             or memory_usage_percent | float >= 80)
+             else 'HEALTHY' }}
+
+- name: Save reports and log health alerts
+  hosts: localhost
+  connection: local
+  gather_facts: true
+
+  tasks:
+    - name: Generate historical health report
+      ansible.builtin.template:
+        src: ../templates/server_health_report.j2
+        dest: "../reports/history/server_health_{{ ansible_facts['date_time']['iso8601_basic_short'] }}.txt"
+        mode: '0644'
+
+    - name: Update latest health report
+      ansible.builtin.template:
+        src: ../templates/server_health_report.j2
+        dest: ../reports/server_health_report.txt
+        mode: '0644'
+
+    - name: Create alert log file
+      ansible.builtin.file:
+        path: ../logs/server_alerts.log
+        state: touch
+        mode: '0644'
+
+    - name: Record WARNING and CRITICAL events
+      ansible.builtin.lineinfile:
+        path: ../logs/server_alerts.log
+        line: >-
+          {{ ansible_date_time.iso8601 }}
+          | {{ hostvars[item]['inventory_hostname'] }}
+          | {{ hostvars[item]['health_status'] }}
+          | Disk: {{ hostvars[item]['root_disk_usage_percent'] }}%
+          | Memory: {{ hostvars[item]['memory_usage_percent'] }}%
+          | SSH: {{ hostvars[item]['ssh_service_state'] }}
+        insertafter: EOF
+        create: true
+      loop: "{{ groups['linux_servers'] }}"
+      when: hostvars[item]['health_status'] in ['WARNING', 'CRITICAL']
+
+    - name: Display health alerts
+      ansible.builtin.debug:
+        msg: >-
+          ALERT: {{ hostvars[item]['inventory_hostname'] }}
+          | {{ hostvars[item]['health_status'] }}
+          | Disk: {{ hostvars[item]['root_disk_usage_percent'] }}%
+          | Memory: {{ hostvars[item]['memory_usage_percent'] }}%
+          | SSH: {{ hostvars[item]['ssh_service_state'] }}
+      loop: "{{ groups['linux_servers'] }}"
+      when: hostvars[item]['health_status'] in ['WARNING', 'CRITICAL']

@@ -1,0 +1,49 @@
+
+---
+- name: Centralized Linux Server Health Monitoring
+  hosts: linux_servers
+  gather_facts: true
+
+  tasks:
+
+    - name: Display server hostname
+      ansible.builtin.debug:
+        msg: "Hostname: {{ ansible_facts['hostname'] }}"
+
+    - name: Display operating system
+      ansible.builtin.debug:
+        msg: >-
+          {{ ansible_facts['distribution'] }}
+          {{ ansible_facts['distribution_version'] }}
+
+    - name: Display CPU information
+      ansible.builtin.debug:
+        msg: "CPU cores: {{ ansible_facts['processor_vcpus'] }}"
+
+    - name: Display total memory
+      ansible.builtin.debug:
+        msg: "Total RAM: {{ ansible_facts['memtotal_mb'] }} MB"
+
+    - name: Check root filesystem
+      ansible.builtin.command:
+        cmd: df -hP /
+      register: root_disk
+      changed_when: false
+
+    - name: Display root filesystem usage
+      ansible.builtin.debug:
+        var: root_disk.stdout_lines
+
+    - name: Collect service information
+      ansible.builtin.service_facts:
+
+    - name: Display SSH service state
+      ansible.builtin.debug:
+        msg: >-
+          SSH service is
+          {{ ansible_facts['services']['sshd.service']['state']
+             if 'sshd.service' in ansible_facts['services']
+             else ansible_facts['services']['ssh.service']['state']
+             if 'ssh.service' in ansible_facts['services']
+             else 'not found' }}
+

@@ -1,0 +1,25 @@
+====================================================
+       CENTRALIZED LINUX SERVER HEALTH REPORT
+====================================================
+
+{% for host in groups['linux_servers'] %}
+HOSTNAME       : {{ hostvars[host]['ansible_facts']['hostname'] }}
+OS             : {{ hostvars[host]['ansible_facts']['distribution'] }} {{ hostvars[host]['ansible_facts']['distribution_version'] }}
+CPU CORES      : {{ hostvars[host]['ansible_facts']['processor_vcpus'] }}
+TOTAL RAM      : {{ hostvars[host]['ansible_facts']['memtotal_mb'] }} MB
+
+MEMORY USAGE   : {{ hostvars[host]['memory_usage_percent'] }}%
+
+ROOT FILESYSTEM:
+{% for mount in hostvars[host]['ansible_facts']['mounts'] if mount['mount'] == '/' %}
+SIZE           : {{ (mount['size_total'] / 1073741824) | round(2) }} GB
+AVAILABLE      : {{ (mount['size_available'] / 1073741824) | round(2) }} GB
+USED           : {{ hostvars[host]['root_disk_usage_percent'] }}%
+{% endfor %}
+
+SSH SERVICE    : {{ hostvars[host]['ssh_service_state'] }}
+HEALTH STATUS  : {{ hostvars[host]['health_status'] }}
+
+----------------------------------------------------
+
+{% endfor %}

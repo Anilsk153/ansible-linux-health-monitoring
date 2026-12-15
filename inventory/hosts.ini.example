@@ -1,0 +1,12 @@
+[ubuntu_master]
+ubuntumaster ansible_connection=local
+
+[centos_servers]
+hanode1 ansible_host=YOUR_CENTOS_IP ansible_python_interpreter=/usr/bin/python3.9
+
+[rocky_servers]
+rocky9 ansible_host=YOUR_ROCKY_IP ansible_python_interpreter=/usr/bin/python3.9
+
+[linux_servers:children]
+centos_servers
+rocky_servers

@@ -1,0 +1,48 @@
+---
+- name: Test Ansible Health Alert Logic
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_servers:
+      - hostname: hanode1
+        disk_usage: 78
+        memory_usage: 45
+        ssh_status: running
+
+      - hostname: rocky9
+        disk_usage: 95
+        memory_usage: 92
+        ssh_status: running
+
+      - hostname: testserver3
+        disk_usage: 30
+        memory_usage: 40
+        ssh_status: stopped
+
+  tasks:
+    - name: Determine simulated server health
+      ansible.builtin.set_fact:
+        server_health: >-
+          {{ 'CRITICAL'
+             if (item.disk_usage >= 90
+             or item.memory_usage >= 90
+             or item.ssh_status != 'running')
+             else 'WARNING'
+             if (item.disk_usage >= 75
+             or item.memory_usage >= 80)
+             else 'HEALTHY' }}
+      loop: "{{ test_servers }}"
+      register: health_results
+
+    - name: Display simulated alerts
+      ansible.builtin.debug:
+        msg: >-
+          ALERT: {{ item.item.hostname }} |
+          Status: {{ item.ansible_facts.server_health }} |
+          Disk: {{ item.item.disk_usage }}% |
+          Memory: {{ item.item.memory_usage }}% |
+          SSH: {{ item.item.ssh_status }}
+      loop: "{{ health_results.results }}"
+      when: item.ansible_facts.server_health != 'HEALTHY'
