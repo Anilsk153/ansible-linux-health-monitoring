@@ -36,3 +36,5 @@ Run the following command from the project directory:
 
 ```bash
 ansible-playbook -i inventory/hosts.ini playbooks/save_health_history.yml
+
+Project maintained using Git and GitHub.
